@@ -13,6 +13,8 @@ export interface StreamPlan {
   queryId: string;
   mode: StreamMode;
   everyMinutes: number;
+  /** Ночное окно по местному времени [с, до) в часах: тяжёлые суточные чтения не в рабочее время. */
+  window?: { fromHour: number; toHour: number };
 }
 
 export const BATCH_SIZE = 500;
