@@ -20,12 +20,20 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.0 git /repo --redact --verbose
 
   rules:
-    name: Правила
+    name: Правила, проверка кода, тесты
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Размер файлов
-        run: node scripts/check-size.mjs
+        run: npm run size
+      - name: Проверка кода (файл ≤300, функция ≤50)
+        run: npm run lint
+      - name: Типы
+        run: npm run typecheck
+      - name: Тесты на выдуманных примерах
+        run: npm test
