@@ -2,6 +2,7 @@
 import type { CoreClient } from '../core/client.ts';
 import type { StreamPlan } from './plan.ts';
 import { readStream, type StreamDeps } from './read-stream.ts';
+import { isDue } from './schedule.ts';
 import { drain } from './sender.ts';
 
 export interface LoopDeps extends StreamDeps {
@@ -16,9 +17,7 @@ export interface TickState {
 }
 
 function due(plan: StreamPlan, d: LoopDeps): boolean {
-  const last = d.cursors.get(plan.stream).lastRunAt;
-  if (!last) return true;
-  return d.now().getTime() - new Date(last).getTime() >= plan.everyMinutes * 60_000;
+  return isDue(plan, d.cursors.get(plan.stream).lastRunAt, d.now(), d.map.timeZoneOffset);
 }
 
 function errorCode(err: unknown): string {
