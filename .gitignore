@@ -3,3 +3,8 @@ dist/
 build/
 .env
 .env.*
+agent.config.json
+*.key
+*.pass
+state/
+queries*.json
