@@ -51,6 +51,7 @@ function debt(r: Row): Debt {
     accountExternalId: reqStr(r.account_external_id, 64, 'account_external_id'),
     amount: money(r.amount, 'amount'),
     overdueMonths: int(r.overdue_months, 0, 600),
+    ...('power_off_since' in r ? { powerOffSince: localDate(r.power_off_since) } : {}),
   };
 }
 
