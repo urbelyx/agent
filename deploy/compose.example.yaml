@@ -1,0 +1,11 @@
+# Пример: агент рядом с ядром в одной compose-сети. Значения — на месте, не в репозитории.
+services:
+  agent:
+    image: ${AGENT_IMAGE:-urbelyx-agent:local}
+    restart: unless-stopped
+    volumes:
+      - /opt/urbelyx-agent/etc:/etc/urbelyx-agent:ro
+      - agent-state:/var/lib/urbelyx-agent
+    # Агент сам подключается к базе внешней системы и к ядру; портов наружу не открывает.
+volumes:
+  agent-state:

@@ -37,3 +37,18 @@ jobs:
         run: npm run typecheck
       - name: Тесты на выдуманных примерах
         run: npm test
+
+  image:
+    name: Образ собирается
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Сборка образа
+        run: docker build -t urbelyx-agent:ci .
+      - name: Без настроек агент сообщает об ошибке и выходит
+        run: |
+          set +e
+          docker run --rm urbelyx-agent:ci > out.txt 2>&1
+          code=$?
+          cat out.txt
+          test "$code" = "1" && grep -q agent_failed out.txt
