@@ -36,6 +36,8 @@ export interface Debt {
   accountExternalId: string;
   amount: string;
   overdueMonths: Nullable<number>;
+  /** С какого дня у помещения отключена электроэнергия (за долг); столбец запроса power_off_since, необязательный. */
+  powerOffSince?: Nullable<string>;
 }
 
 export type CallState = 'open' | 'transferred' | 'dispatcher_closed' | 'finished' | 'cancelled';

@@ -26,6 +26,9 @@ describe('строка → запись общего языка', () => {
       accountExternalId: '5', amount: '1234.50', overdueMonths: null,
     });
     expect(() => mapRow('debts', { account_external_id: 5, amount: 'много' }, o)).toThrow(RowError);
+    expect(mapRow('debts', { account_external_id: 6, amount: 10, overdue_months: 4, power_off_since: '2026-09-15' }, o)).toEqual({
+      accountExternalId: '6', amount: '10.00', overdueMonths: 4, powerOffSince: '2026-09-15',
+    });
   });
   it('обращение: местное время получает пояс организации', () => {
     const c = mapRow('calls', callRow(10, { external_due_at: new Date('2026-12-04T09:30:00Z') }), o);
