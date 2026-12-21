@@ -2,6 +2,7 @@
 // (например, `SELECT ... AS external_id`): так код агента не знает внутренних имён чужой базы.
 import type { Account, AnyRecord, Call, CallState, Debt, House, Stream, Unit } from '../core/records.ts';
 import type { Row } from '../sql/source.ts';
+import { meter, payment, reading, receipt } from './billing.ts';
 import { bool, int, localDate, localDateTime, money, reqStr, RowError, str, uuid } from './values.ts';
 
 export interface MapOptions {
@@ -93,6 +94,12 @@ export function mapRow(stream: Stream, r: Row, o: MapOptions): AnyRecord {
     case 'accounts': return account(r);
     case 'debts': return debt(r);
     case 'calls': return call(r, o);
+    case 'payments': return payment(r);
+    case 'receipts': return receipt(r);
+    case 'meters': return meter(r);
+    case 'readings': return reading(r);
+    // Контакты собираются из нескольких строк — collect.toRecords.
+    case 'contacts': throw new RowError('контакты собираются целиком');
   }
 }
 

@@ -21,7 +21,7 @@ export interface QueryPack {
 
 export class QueryPackError extends Error {}
 
-const STREAMS: Stream[] = ['units', 'houses', 'accounts', 'debts', 'calls'];
+const STREAMS: Stream[] = ['units', 'houses', 'accounts', 'debts', 'calls', 'payments', 'receipts', 'meters', 'readings', 'contacts'];
 const MAX_ROWS_LIMIT = 200_000;
 
 function checkOne(q: QueryDef, seen: Set<string>): string[] {

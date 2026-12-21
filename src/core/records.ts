@@ -1,5 +1,7 @@
-// Записи общего языка ядра (договор api 0.6.0, раздел integration). Держать в шаг с договором.
-export type Stream = 'units' | 'houses' | 'accounts' | 'debts' | 'calls';
+// Записи общего языка ядра (договор api 0.29.0, раздел integration). Держать в шаг с договором.
+export type Stream =
+  | 'units' | 'houses' | 'accounts' | 'debts' | 'calls'
+  | 'payments' | 'receipts' | 'meters' | 'readings' | 'contacts';
 
 export type Nullable<T> = T | null;
 
@@ -63,7 +65,65 @@ export interface Call {
   stateChangedAt: Nullable<string>;
 }
 
-export type AnyRecord = Unit | House | Account | Debt | Call;
+export interface Payment {
+  externalId: string;
+  accountExternalId: string;
+  paidOn: string;
+  amount: string;
+  period: Nullable<string>;
+  channel: Nullable<string>;
+}
+
+/** Квитанция месяца по счёту; месяц — у всей пачки (period). */
+export interface Receipt {
+  accountExternalId: string;
+  openingBalance: Nullable<string>;
+  charged: Nullable<string>;
+  paid: Nullable<string>;
+  toPay: string;
+  closingBalance: Nullable<string>;
+}
+
+export interface Meter {
+  externalId: string;
+  accountExternalId: string;
+  service: string;
+  serialNumber: Nullable<string>;
+  digits: Nullable<number>;
+  installedOn: Nullable<string>;
+  verifiedOn: Nullable<string>;
+  nextVerificationOn: Nullable<string>;
+  tariffs: Nullable<number>;
+  active: boolean;
+}
+
+export interface Reading {
+  externalId: string;
+  meterExternalId: string;
+  accountExternalId: string;
+  readOn: string;
+  period: Nullable<string>;
+  value: string;
+  consumption: Nullable<string>;
+  inputType: Nullable<string>;
+  tariff: Nullable<number>;
+}
+
+export interface ContactPhone {
+  number: string;
+  kind: 'mobile' | 'landline' | 'other';
+  actualizedOn: Nullable<string>;
+}
+
+/** Плательщик и телефоны счёта — личные данные: агент их не пишет в журнал. */
+export interface Contact {
+  accountExternalId: string;
+  payerName: Nullable<string>;
+  payerDeceased: boolean;
+  phones: ContactPhone[];
+}
+
+export type AnyRecord = Unit | House | Account | Debt | Call | Payment | Receipt | Meter | Reading | Contact;
 
 export interface BatchMeta {
   connector: string;
@@ -111,4 +171,9 @@ export const STREAM_PATHS: Record<Stream, string> = {
   accounts: '/integration/accounts',
   debts: '/integration/debt-snapshots',
   calls: '/integration/calls',
+  payments: '/integration/payments',
+  receipts: '/integration/receipt-snapshots',
+  meters: '/integration/meters',
+  readings: '/integration/readings',
+  contacts: '/integration/contacts',
 };
