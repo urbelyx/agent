@@ -10,7 +10,7 @@ import { Outbox } from './run/outbox.ts';
 import { findQuery, loadPack } from './sql/queries.ts';
 import { MssqlSource } from './sql/mssql.ts';
 
-const AGENT_VERSION = '0.1.0';
+const AGENT_VERSION = '0.2.0';
 const TICK_MS = 30_000;
 
 async function seedCursors(d: LoopDeps): Promise<void> {
