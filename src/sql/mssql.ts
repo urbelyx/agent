@@ -16,7 +16,12 @@ function tlsOptions(cfg: SourceConfig): Record<string, unknown> {
   };
 }
 
-function connect(cfg: SourceConfig, password: string): Promise<Connection> {
+/**
+ * Обрыв связи у открытого соединения (ECONNRESET и т. п.) tedious сообщает событием 'error'.
+ * Без обработчика Node завершает процесс — агент падал и ночное чтение срывалось до следующих суток.
+ * Теперь соединение просто забывается, следующее чтение откроет новое.
+ */
+function connect(cfg: SourceConfig, password: string, onLost: () => void): Promise<Connection> {
   const connection = new Connection({
     server: cfg.host,
     authentication: { type: 'default', options: { userName: cfg.user, password } },
@@ -31,6 +36,8 @@ function connect(cfg: SourceConfig, password: string): Promise<Connection> {
       ...tlsOptions(cfg),
     },
   });
+  connection.on('error', onLost);
+  connection.on('end', onLost);
   return new Promise((resolve, reject) => {
     connection.connect((err) => (err ? reject(err) : resolve(connection)));
   });
@@ -81,12 +88,13 @@ export class MssqlSource implements Source {
 
   private async open(): Promise<Connection> {
     if (this.connection) return this.connection;
-    const connection = await connect(this.cfg, this.password());
+    let connection: Connection | null = null;
+    const lost = () => {
+      if (connection && this.connection === connection) this.connection = null;
+    };
+    connection = await connect(this.cfg, this.password(), lost);
     await batch(connection, SESSION_SETUP);
     this.connection = connection;
-    connection.on('end', () => {
-      if (this.connection === connection) this.connection = null;
-    });
     return connection;
   }
 
