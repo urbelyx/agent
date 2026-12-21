@@ -1,6 +1,6 @@
 // Запуск агента: настройки → проверка списка запросов → цикл чтения и отправки.
 import { setTimeout as sleep } from 'node:timers/promises';
-import { STEK_PLAN, STEK_REQUIRED_QUERIES } from '../connectors/stek/streams.ts';
+import { STEK_OPTIONAL_PLAN, STEK_PLAN, STEK_REQUIRED_QUERIES } from '../connectors/stek/streams.ts';
 import { loadConfig, readSecret } from './config.ts';
 import { CoreClient } from './core/client.ts';
 import { stdoutLogger as log } from './log.ts';
@@ -10,7 +10,7 @@ import { Outbox } from './run/outbox.ts';
 import { findQuery, loadPack } from './sql/queries.ts';
 import { MssqlSource } from './sql/mssql.ts';
 
-const AGENT_VERSION = '0.2.0';
+const AGENT_VERSION = '0.3.0';
 const TICK_MS = 30_000;
 
 async function seedCursors(d: LoopDeps): Promise<void> {
@@ -37,7 +37,7 @@ function build(): LoopDeps {
     log,
     now: () => new Date(),
     core: new CoreClient(cfg.core.url, () => readSecret(cfg.core.keyFile)),
-    plans: STEK_PLAN,
+    plans: [...STEK_PLAN, ...STEK_OPTIONAL_PLAN.filter((p) => findQuery(pack, p.queryId))],
     agentVersion: AGENT_VERSION,
   };
 }

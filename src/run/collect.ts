@@ -1,11 +1,13 @@
 // Разбор прочитанных строк: перевод в записи, отбор неверных строк, метка продолжения.
 import type { AnyRecord, Stream } from '../core/records.ts';
 import type { Logger } from '../log.ts';
+import { contacts } from '../records/billing.ts';
 import { keyOf, mapRow, type MapOptions } from '../records/map.ts';
 import { period, RowError } from '../records/values.ts';
 import type { Row } from '../sql/source.ts';
 
 export function toRecords(stream: Stream, rows: Row[], o: MapOptions, log: Logger): AnyRecord[] {
+  if (stream === 'contacts') return contacts(rows, (row, reason) => log('row_skipped', { stream, key: keyOf(row), reason }));
   const out = new Map<string, AnyRecord>();
   let skipped = 0;
   for (const row of rows) {
@@ -51,7 +53,7 @@ export function maxCursor(rows: Row[], previous: string | null, truncated: boole
 
 export function snapshotPeriod(rows: Row[]): string {
   const periods = new Set(rows.map((r) => period(r.period)));
-  if (periods.size !== 1) throw new RowError('в снимке долгов должен быть один месяц');
+  if (periods.size !== 1) throw new RowError('в снимке (долги, квитанции) должен быть один месяц');
   return [...periods][0] as string;
 }
 

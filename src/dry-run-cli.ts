@@ -1,6 +1,6 @@
 // Пробное чтение на месте: каждый запрос плана один раз, без отправки в ядро и без записи меток.
 // Печатает только числа (строк, записей, пропущено, обрезано) — никаких значений из базы.
-import { STEK_PLAN } from '../connectors/stek/streams.ts';
+import { STEK_OPTIONAL_PLAN, STEK_PLAN } from '../connectors/stek/streams.ts';
 import { loadConfig, readSecret } from './config.ts';
 import { stdoutLogger as log } from './log.ts';
 import { toRecords } from './run/collect.ts';
@@ -13,7 +13,7 @@ async function main(): Promise<void> {
   const pack = loadPack(cfg.queriesFile, cfg.queriesSha256);
   const source = new MssqlSource(cfg.source, () => readSecret(cfg.source.passwordFile));
   try {
-    for (const plan of STEK_PLAN) {
+    for (const plan of [...STEK_PLAN, ...STEK_OPTIONAL_PLAN]) {
       const q = findQuery(pack, plan.queryId);
       if (!q) { log('dry_missing', { query: plan.queryId }); continue; }
       const started = Date.now();

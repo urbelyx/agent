@@ -33,6 +33,7 @@ export const PACK: QueryPack = {
   queries: [
     q('units.all', 'units'), q('houses.all', 'houses'), q('accounts.all', 'accounts', [], 3),
     q('debts.snapshot', 'debts'), q('calls.changed', 'calls', ['cursor'], 2),
+    q('contacts.all', 'contacts'), q('receipts.last_month', 'receipts'), q('readings.changed', 'readings', ['cursor'], 2),
   ],
 };
 
