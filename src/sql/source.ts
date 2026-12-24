@@ -9,6 +9,15 @@ export interface ReadResult {
   truncated: boolean;
 }
 
+/** До внешней системы не достучались: остальные запросы сейчас тоже не пройдут. */
+export class UnreachableError extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(`нет связи с внешней системой: ${code}`);
+    this.code = code;
+  }
+}
+
 export interface Source {
   read(sql: string, params: Record<string, ParamValue>, maxRows: number): Promise<ReadResult>;
   close(): Promise<void>;

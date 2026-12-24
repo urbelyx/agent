@@ -1,6 +1,6 @@
 {
   "name": "@urbelyx/agent",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Агент подключений: читает внешние системы организации и передаёт ядру общим языком",
   "type": "module",

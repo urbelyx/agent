@@ -3,7 +3,8 @@ export class RowError extends Error {}
 
 export function str(v: unknown, max: number): string | null {
   if (v === null || v === undefined) return null;
-  const s = (v instanceof Date ? v.toISOString() : String(v)).replace(/\s+/g, ' ').trim();
+  // Нулевой знак база ядра не принимает: из-за него отвергалась бы вся запись.
+  const s = (v instanceof Date ? v.toISOString() : String(v)).replaceAll('\u0000', ' ').replace(/\s+/g, ' ').trim();
   if (!s) return null;
   return s.length > max ? s.slice(0, max) : s;
 }
