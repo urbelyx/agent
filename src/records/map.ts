@@ -7,6 +7,8 @@ import { bool, int, localDate, localDateTime, money, reqStr, RowError, str, uuid
 
 export interface MapOptions {
   timeZoneOffset: string;
+  /** Когда прочитали внешнюю систему. */
+  readAt: string;
 }
 
 const CALL_STATES: CallState[] = ['open', 'transferred', 'dispatcher_closed', 'finished', 'cancelled'];
@@ -56,23 +58,23 @@ function debt(r: Row): Debt {
   };
 }
 
-function callState(v: unknown): CallState {
-  const s = str(v, 32) as CallState | null;
-  if (!s || !CALL_STATES.includes(s)) throw new RowError(`state: ${CALL_STATES.join(', ')}`);
-  return s;
-}
-
+/**
+ * Звонок не отбрасываем ни при каких пропусках: без темы, без адреса или с незнакомым состоянием его разберёт диспетчер, а потерянный
+ * не разберёт никто. Строка без номера — это уже сломанный запрос, и чтение останавливается.
+ */
 function call(r: Row, o: MapOptions): Call {
-  const receivedAt = localDateTime(r.received_at, o.timeZoneOffset);
-  if (!receivedAt) throw new RowError('пусто: received_at');
+  const externalId = str(r.external_id, 64);
+  if (!externalId) throw new Error('запрос звонков отдал строку без external_id');
+  const state = str(r.state, 32);
+  const known = CALL_STATES.find((s) => s === state);
   return {
-    externalId: reqStr(r.external_id, 64, 'external_id'),
-    receivedAt,
-    topicCode: reqStr(r.topic_code, 64, 'topic_code'),
+    externalId,
+    receivedAt: localDateTime(r.received_at, o.timeZoneOffset) ?? o.readAt,
+    topicCode: str(r.topic_code, 64) ?? 'Тема не указана',
     topicText: str(r.topic_text, 200),
     text: str(r.text, 2000),
     address: {
-      text: reqStr(r.address_text, 300, 'address_text'),
+      text: str(r.address_text, 300) ?? 'Адрес не указан',
       houseExternalId: str(r.house_external_id, 64),
       accountExternalId: str(r.account_external_id, 64),
       premise: str(r.premise, 50),
@@ -81,8 +83,8 @@ function call(r: Row, o: MapOptions): Call {
     applicantPhone: str(r.applicant_phone, 32),
     routedTo: str(r.routed_to, 64),
     externalDueAt: localDateTime(r.external_due_at, o.timeZoneOffset),
-    state: callState(r.state),
-    externalStateCode: str(r.external_state_code, 64),
+    state: known ?? 'open',
+    externalStateCode: str(r.external_state_code, 64) ?? (known ? null : state),
     stateChangedAt: localDateTime(r.state_changed_at, o.timeZoneOffset),
   };
 }

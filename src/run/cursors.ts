@@ -1,7 +1,8 @@
 // Метки продолжения по потокам и время последнего чтения. Хранятся рядом с очередью.
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Stream } from '../core/records.ts';
+import { writeSafely } from './write-safely.ts';
 
 export interface StreamMark {
   cursor: string | null;
@@ -23,8 +24,6 @@ export class Cursors {
 
   set(stream: Stream, mark: StreamMark): void {
     this.marks[stream] = mark;
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(this.marks, null, 2));
-    renameSync(tmp, this.file);
+    writeSafely(this.file, JSON.stringify(this.marks, null, 2));
   }
 }

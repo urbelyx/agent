@@ -5,7 +5,14 @@ import { STREAM_PATHS } from './records.ts';
 export type FetchFn = typeof fetch;
 
 /** Ошибка, после которой стоит повторить позже (нет связи, ядро перегружено). */
-export class RetryableError extends Error {}
+export class RetryableError extends Error {
+  /** Ответ ядра; 0 — до него не дошло вовсе. */
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
 /** Ядро отказалось принять (неверные данные, нет права) — повтор не поможет. */
 export class RefusedError extends Error {
   readonly status: number;
@@ -36,10 +43,10 @@ export class CoreClient {
         signal: AbortSignal.timeout(60_000),
       });
     } catch (err) {
-      throw new RetryableError(`нет связи с ядром: ${(err as Error).name}`);
+      throw new RetryableError(0, `нет связи с ядром: ${(err as Error).name}`);
     }
     if (res.status >= 500 || res.status === 429 || res.status === 408) {
-      throw new RetryableError(`ядро ответило ${res.status}`);
+      throw new RetryableError(res.status, `ядро ответило ${res.status}`);
     }
     if (res.status >= 400) {
       const err = (await res.json().catch(() => ({}))) as { code?: string };

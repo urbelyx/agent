@@ -1,8 +1,9 @@
 // Очередь пачек на диске. Пачка сначала записывается сюда, потом уходит в ядро: обрыв связи
 // или перезапуск агента ничего не теряют, порядок отправки сохраняется.
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Batch, Stream } from '../core/records.ts';
+import { writeSafely } from './write-safely.ts';
 
 export interface QueuedBatch {
   stream: Stream;
@@ -33,17 +34,16 @@ export class Outbox {
 
   push(item: QueuedBatch): void {
     this.seq += 1;
-    const name = `${String(this.seq).padStart(12, '0')}.json`;
-    const tmp = join(this.dir, `${name}.tmp`);
-    writeFileSync(tmp, JSON.stringify(item));
-    renameSync(tmp, join(this.dir, name));
+    writeSafely(join(this.dir, `${String(this.seq).padStart(12, '0')}.json`), JSON.stringify(item));
+  }
+
+  /** Пачки по порядку: то, что лежало в очереди на момент вызова. */
+  *items(): Generator<QueueItem> {
+    for (const file of this.files()) yield { ...(JSON.parse(readFileSync(join(this.dir, file), 'utf8')) as QueuedBatch), file };
   }
 
   peek(): QueueItem | null {
-    const file = this.files()[0];
-    if (!file) return null;
-    const item = JSON.parse(readFileSync(join(this.dir, file), 'utf8')) as QueuedBatch;
-    return { ...item, file };
+    return this.items().next().value ?? null;
   }
 
   ack(item: QueueItem): void {

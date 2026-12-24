@@ -19,8 +19,9 @@ function inWindow(hour: number, w: { fromHour: number; toHour: number }): boolea
 export function isDue(plan: StreamPlan, lastRunAt: string | null, now: Date, offset: string): boolean {
   if (!lastRunAt) return true;
   const passed = now.getTime() - new Date(lastRunAt).getTime();
-  if (!plan.window) return passed >= plan.everyMinutes * 60_000;
+  // Прошлое чтение «в будущем» — часы перевели назад. Ждать, пока они догонят, нельзя: звонки стояли бы часами.
+  if (!plan.window) return passed < 0 || passed >= plan.everyMinutes * 60_000;
   const span = (plan.window.toHour - plan.window.fromHour + 24) % 24 || 24;
   // Один раз за окно: после чтения в эту ночь следующее — не раньше, чем окно закончится.
-  return inWindow(localHour(now, offset), plan.window) && passed >= span * 3_600_000;
+  return inWindow(localHour(now, offset), plan.window) && (passed < 0 || passed >= span * 3_600_000);
 }
