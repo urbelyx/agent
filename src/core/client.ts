@@ -22,15 +22,30 @@ export class RefusedError extends Error {
   }
 }
 
+/** Разница часов до минуты ни на что не влияет: заголовок Date идёт с точностью до секунды, а ответ бывает долгим. */
+const SAME_CLOCK_MS = 60_000;
+
 export class CoreClient {
   private readonly url: string;
   private readonly key: () => string;
   private readonly fetchFn: FetchFn;
+  private readonly clock: () => number;
+  /** На сколько часы ядра впереди наших. */
+  private ahead = 0;
 
-  constructor(url: string, key: () => string, fetchFn: FetchFn = fetch) {
+  constructor(url: string, key: () => string, fetchFn: FetchFn = fetch, clock: () => number = Date.now) {
     this.url = url;
     this.key = key;
     this.fetchFn = fetchFn;
+    this.clock = clock;
+  }
+
+  /**
+   * Время по часам ядра. По времени чтения ядро решает, какие сведения новее и не встали ли звонки: со сбитыми часами агента исправления
+   * звонка пропадали бы как устаревшие. До первого ответа ядра — свои часы.
+   */
+  now(): Date {
+    return new Date(this.clock() + this.ahead);
   }
 
   private async call(method: string, path: string, body?: unknown): Promise<unknown> {
@@ -45,6 +60,8 @@ export class CoreClient {
     } catch (err) {
       throw new RetryableError(0, `нет связи с ядром: ${(err as Error).name}`);
     }
+    const ahead = Date.parse(res.headers.get('date') ?? '') - this.clock();
+    if (!Number.isNaN(ahead)) this.ahead = Math.abs(ahead) < SAME_CLOCK_MS ? 0 : ahead;
     if (res.status >= 500 || res.status === 429 || res.status === 408) {
       throw new RetryableError(res.status, `ядро ответило ${res.status}`);
     }

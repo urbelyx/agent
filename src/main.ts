@@ -27,6 +27,7 @@ function build(): LoopDeps {
   const pack = loadPack(cfg.queriesFile, cfg.queriesSha256);
   const missing = STEK_REQUIRED_QUERIES.filter((id) => !findQuery(pack, id));
   if (missing.length > 0) throw new Error(`в файле запросов нет: ${missing.join(', ')}`);
+  const core = new CoreClient(cfg.core.url, () => readSecret(cfg.core.keyFile));
   return {
     connector: cfg.connector,
     pack,
@@ -35,8 +36,8 @@ function build(): LoopDeps {
     cursors: new Cursors(cfg.stateDir),
     map: { timeZoneOffset: cfg.source.timeZoneOffset },
     log,
-    now: () => new Date(),
-    core: new CoreClient(cfg.core.url, () => readSecret(cfg.core.keyFile)),
+    now: () => core.now(),
+    core,
     plans: [...STEK_PLAN, ...STEK_OPTIONAL_PLAN.filter((p) => findQuery(pack, p.queryId))],
     agentVersion: AGENT_VERSION,
   };
