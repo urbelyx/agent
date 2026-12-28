@@ -6,7 +6,7 @@ describe('разбор строк', () => {
   it('повтор ключа — остаётся последняя версия, неверные строки пропущены', () => {
     const recs = toRecords('units', [
       { external_id: 1, name: 'Старое' }, { external_id: 2, name: null }, { external_id: 1, name: 'Новое' },
-    ], { timeZoneOffset: '+05:00' }, silentLogger);
+    ], { timeZoneOffset: '+05:00', readAt: '2026-12-11T05:00:00Z' }, silentLogger);
     expect(recs).toEqual([{ externalId: '1', name: 'Новое', active: true }]);
   });
   it('метка: числа сравниваются как числа', () => {

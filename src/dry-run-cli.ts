@@ -19,7 +19,7 @@ async function main(): Promise<void> {
       const started = Date.now();
       const params: Record<string, ParamValue> = q.params.includes('cursor') ? { cursor: null } : {};
       const { rows, truncated } = await source.read(q.sql, params, q.maxRows);
-      const records = toRecords(plan.stream, rows, { timeZoneOffset: cfg.source.timeZoneOffset }, () => {});
+      const records = toRecords(plan.stream, rows, { timeZoneOffset: cfg.source.timeZoneOffset, readAt: new Date(started).toISOString() }, () => {});
       log('dry_read', { query: q.id, rows: rows.length, records: records.length,
         skipped: rows.length - records.length, truncated, ms: Date.now() - started });
     }

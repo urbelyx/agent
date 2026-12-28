@@ -61,6 +61,12 @@ describe('чтение потока', () => {
     expect(d.cursors.get('calls').cursor).toBe('8');
     expect(drainAll(d.outbox).map((b) => b.cursor)).toEqual(['6', '8']);
   });
+  it('новых звонков нет — ядру всё равно уходит отметка о чтении', async () => {
+    const d = deps((p) => (p.cursor === null ? [callRow(5)] : []));
+    await readStream(plan('calls', 'calls.changed', 'incremental'), d);
+    expect(await readStream(plan('calls', 'calls.changed', 'incremental'), d)).toBe(1);
+    expect(drainAll(d.outbox).at(-1)).toEqual({ connector: 'accounting', queryVersion: 'test.1', readAt: '2026-12-11T05:00:00.000Z', cursor: '5', items: [] });
+  });
   it('ошибка чтения не сдвигает метку', async () => {
     const d = deps(() => { throw new Error('нет связи'); });
     await expect(readStream(plan('calls', 'calls.changed', 'incremental'), d)).rejects.toThrow();

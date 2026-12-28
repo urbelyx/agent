@@ -15,7 +15,7 @@ export interface StreamDeps {
   source: Source;
   outbox: Outbox;
   cursors: Cursors;
-  map: MapOptions;
+  map: Omit<MapOptions, 'readAt'>;
   log: Logger;
   now: () => Date;
 }
@@ -44,10 +44,11 @@ type Meta = Pick<Batch, 'connector' | 'readAt' | 'queryVersion'>;
 
 function enqueue(plan: StreamPlan, d: StreamDeps, rows: Parameters<typeof toRecords>[1], truncated: boolean,
   meta: Meta, prev: string | null): { batches: number; cursor: string | null } {
-  const records = toRecords(plan.stream, rows, d.map, d.log);
+  const records = toRecords(plan.stream, rows, { ...d.map, readAt: meta.readAt }, d.log);
   if (plan.mode === 'incremental') {
     const cursor = maxCursor(rows, prev, truncated);
-    const parts = chunks(records, BATCH_SIZE);
+    // Нового нет — всё равно сообщаем: по этому ядро отличает «звонков не было» от «звонки не читаются».
+    const parts = records.length > 0 ? chunks(records, BATCH_SIZE) : [[]];
     parts.forEach((items) => d.outbox.push({ stream: plan.stream, batch: { ...meta, cursor, items } }));
     return { batches: parts.length, cursor };
   }

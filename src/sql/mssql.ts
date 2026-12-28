@@ -3,7 +3,7 @@
 // самой системы. Старый TLS 1.0 включается только для этого соединения и только флагом legacyTls.
 import { Connection, ISOLATION_LEVEL, Request, TYPES } from 'tedious';
 import type { SourceConfig } from '../config.ts';
-import type { ParamValue, ReadResult, Row, Source } from './source.ts';
+import { UnreachableError, type ParamValue, type ReadResult, type Row, type Source } from './source.ts';
 
 const SESSION_SETUP = 'SET LOCK_TIMEOUT 3000';
 
@@ -92,7 +92,9 @@ export class MssqlSource implements Source {
     const lost = () => {
       if (connection && this.connection === connection) this.connection = null;
     };
-    connection = await connect(this.cfg, this.password(), lost);
+    connection = await connect(this.cfg, this.password(), lost).catch((err: { code?: unknown }) => {
+      throw new UnreachableError(String(err.code ?? 'ESOCKET'));
+    });
     await batch(connection, SESSION_SETUP);
     this.connection = connection;
     return connection;

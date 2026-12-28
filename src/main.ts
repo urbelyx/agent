@@ -5,12 +5,12 @@ import { loadConfig, readSecret } from './config.ts';
 import { CoreClient } from './core/client.ts';
 import { stdoutLogger as log } from './log.ts';
 import { Cursors } from './run/cursors.ts';
-import { tick, type LoopDeps, type TickState } from './run/loop.ts';
+import { startState, tick, type LoopDeps } from './run/loop.ts';
 import { Outbox } from './run/outbox.ts';
 import { findQuery, loadPack } from './sql/queries.ts';
 import { MssqlSource } from './sql/mssql.ts';
 
-const AGENT_VERSION = '0.3.0';
+const AGENT_VERSION = '0.4.0';
 const TICK_MS = 30_000;
 
 async function seedCursors(d: LoopDeps): Promise<void> {
@@ -27,6 +27,7 @@ function build(): LoopDeps {
   const pack = loadPack(cfg.queriesFile, cfg.queriesSha256);
   const missing = STEK_REQUIRED_QUERIES.filter((id) => !findQuery(pack, id));
   if (missing.length > 0) throw new Error(`в файле запросов нет: ${missing.join(', ')}`);
+  const core = new CoreClient(cfg.core.url, () => readSecret(cfg.core.keyFile));
   return {
     connector: cfg.connector,
     pack,
@@ -35,8 +36,8 @@ function build(): LoopDeps {
     cursors: new Cursors(cfg.stateDir),
     map: { timeZoneOffset: cfg.source.timeZoneOffset },
     log,
-    now: () => new Date(),
-    core: new CoreClient(cfg.core.url, () => readSecret(cfg.core.keyFile)),
+    now: () => core.now(),
+    core,
     plans: [...STEK_PLAN, ...STEK_OPTIONAL_PLAN.filter((p) => findQuery(pack, p.queryId))],
     agentVersion: AGENT_VERSION,
   };
@@ -46,7 +47,7 @@ async function main(): Promise<void> {
   const d = build();
   log('agent_started', { connector: d.connector, queryVersion: d.pack.version, agentVersion: AGENT_VERSION });
   await seedCursors(d);
-  const state: TickState = { sourceReachable: true, lastError: null };
+  const state = startState();
   let stop = false;
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { stop = true; });
   while (!stop) {

@@ -3,7 +3,7 @@ import { callRow } from '../../tests/fakes.ts';
 import { mapRow } from '../map.ts';
 import { RowError } from '../values.ts';
 
-const o = { timeZoneOffset: '+05:00' };
+const o = { timeZoneOffset: '+05:00', readAt: '2026-12-01T04:35:00.000Z' };
 
 describe('строка → запись общего языка', () => {
   it('дом: числа и ключи строками, неверные значения → пусто', () => {
@@ -37,8 +37,19 @@ describe('строка → запись общего языка', () => {
       topicCode: 'ТЕЧЬ', state: 'open', applicantPhone: null,
     });
   });
-  it('обращение с неизвестным состоянием отклоняется', () => {
-    expect(() => mapRow('calls', callRow(11, { state: 'Завершено' }), o)).toThrow(/state/);
+  it('звонок не теряется ни при каких пропусках: его разберёт диспетчер', () => {
+    const c = mapRow('calls', callRow(11, { topic_code: null, address_text: ' ', received_at: null, state: 'Завершено' }), o);
+    expect(c).toMatchObject({
+      externalId: '11', topicCode: 'Тема не указана', address: { text: 'Адрес не указан' }, receivedAt: o.readAt, state: 'open', externalStateCode: 'Завершено',
+    });
+    const long = mapRow('calls', callRow(12, { topic_code: 'т'.repeat(80), address_text: 'а'.repeat(400) }), o) as { topicCode: string; address: { text: string } };
+    expect([long.topicCode.length, long.address.text.length]).toEqual([64, 300]);
+    expect(mapRow('calls', callRow(14, { text: 'Пахнет\u0000газом' }), o)).toMatchObject({ text: 'Пахнет газом' });
+  });
+  it('строка звонка без номера — сломанный запрос: чтение останавливается, а не пропускает её молча', () => {
+    const broken = () => mapRow('calls', callRow(13, { external_id: null }), o);
+    expect(broken).toThrow(/external_id/);
+    expect(broken).not.toThrow(RowError);
   });
   it('пустой ключ отклоняется', () => {
     expect(() => mapRow('units', { external_id: null, name: 'ЖЭУ-1' }, o)).toThrow(/external_id/);
