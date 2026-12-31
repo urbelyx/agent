@@ -43,19 +43,37 @@ function build(): LoopDeps {
   };
 }
 
+/** Столько при остановке ждём начатого чтения или отправки. Docker через 10 секунд убивает. */
+const FINISH_MS = 8000;
+
+/** Просьба остановиться. Начатое не уложилось в срок — выходим: очередь и метки на диске целы, после запуска чтение повторится. */
+function stopSignal(d: LoopDeps): AbortSignal {
+  const stop = new AbortController();
+  for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(sig, () => {
+      stop.abort();
+      setTimeout(() => {
+        d.log('agent_stopped', { unfinished: true });
+        process.exit(0);
+      }, FINISH_MS).unref();
+    });
+  }
+  return stop.signal;
+}
+
 async function main(): Promise<void> {
   const d = build();
+  const stop = stopSignal(d);
   log('agent_started', { connector: d.connector, queryVersion: d.pack.version, agentVersion: AGENT_VERSION });
   await seedCursors(d);
   const state = startState();
-  let stop = false;
-  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { stop = true; });
-  while (!stop) {
-    await tick(d, state).catch((err: Error) => log('tick_failed', { code: err.name }));
-    await sleep(TICK_MS);
+  while (!stop.aborted) {
+    await tick(d, state, stop).catch((err: Error) => log('tick_failed', { code: err.name }));
+    await sleep(TICK_MS, undefined, { signal: stop }).catch(() => undefined);
   }
   await d.source.close();
   log('agent_stopped');
+  process.exit(0);
 }
 
 main().catch((err: Error) => {

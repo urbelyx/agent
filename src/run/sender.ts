@@ -17,11 +17,12 @@ const repeats = (item: QueueItem) => item.batch.full !== undefined;
  * Порядок строгий внутри потока. Застрял один поток — остальные идут: звонки не должны ждать ночной снимок, на котором ядро падает.
  * Изменения не выбрасываем, даже если ядро отказалось их принять: лежат в очереди, пока причину не устранят.
  */
-export async function drain(outbox: Outbox, core: CoreClient, log: Logger): Promise<DrainResult> {
+export async function drain(outbox: Outbox, core: CoreClient, log: Logger, stop?: AbortSignal): Promise<DrainResult> {
   const stuck = new Set<Stream>();
   let problem: string | null = null;
   let sent = 0;
   for (const item of outbox.items()) {
+    if (stop?.aborted) break;
     if (stuck.has(item.stream)) continue;
     try {
       const res = await core.push(item.stream, item.batch);

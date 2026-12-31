@@ -50,8 +50,9 @@ function errorCode(err: unknown): string {
 }
 
 /** Сбой одного запроса остальным не мешает; нет связи — остальные и не пробуем. */
-async function readDue(d: LoopDeps, state: TickState): Promise<void> {
+async function readDue(d: LoopDeps, state: TickState, stop?: AbortSignal): Promise<void> {
   for (const plan of due(d, state)) {
+    if (stop?.aborted) return;
     try {
       await readStream(plan, d);
       state.online = true;
@@ -67,10 +68,14 @@ async function readDue(d: LoopDeps, state: TickState): Promise<void> {
   }
 }
 
-/** Один шаг цикла. Ошибка чтения не превращается в «данных нет»: метка не сдвигается, повтор на следующем шаге. */
-export async function tick(d: LoopDeps, state: TickState): Promise<void> {
-  await readDue(d, state);
-  const res = await drain(d.outbox, d.core, d.log);
+/**
+ * Один шаг цикла. Ошибка чтения не превращается в «данных нет»: метка не сдвигается, повтор на следующем шаге.
+ * Остановка — между чтениями и между пачками: прочитанное лежит в очереди на диске и уйдёт после запуска.
+ */
+export async function tick(d: LoopDeps, state: TickState, stop?: AbortSignal): Promise<void> {
+  await readDue(d, state, stop);
+  const res = await drain(d.outbox, d.core, d.log, stop);
+  if (stop?.aborted) return;
   if (res.problem) state.lastError = { code: res.problem, at: d.now().toISOString() };
   try {
     await d.core.heartbeat({
